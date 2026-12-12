@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mercado de Natal – 4 Estações</title>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--pine:#0f3d2e;--pine2:#165a43;--red:#c1272d;--gold:#f2c14e;--snow:#fff8ee;--ink:#1b1b1b}
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,system-ui,sans-serif;color:var(--snow);background:var(--pine);background-image:radial-gradient(circle at 20% 10%,#1d6b4f 0,transparent 40%),radial-gradient(circle at 90% 80%,#7a1519 0,transparent 35%);min-height:100vh}
+h1,h2,h3{font-family:"Mountains of Christmas",Georgia,serif;margin:0}
+h1{font-size:clamp(2rem,6vw,3.4rem);color:var(--gold);text-align:center;padding:24px 12px 4px}
+.sub{text-align:center;opacity:.85;margin:0 12px 16px}
+main{max-width:860px;margin:auto;padding:0 14px 60px}
+nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:16px}
+nav button{background:#0b2d22;color:var(--snow);border:2px solid var(--pine2);border-radius:999px;padding:8px 14px;font:800 .9rem Nunito;cursor:pointer}
+nav button.on{background:var(--red);border-color:var(--gold)}
+nav button img{width:22px;height:30px;object-fit:cover;object-position:top;image-rendering:pixelated;vertical-align:middle;margin-right:4px}
+.card{background:var(--snow);color:var(--ink);border-radius:18px;padding:18px;margin-bottom:16px;border:3px solid var(--gold)}
+.npc{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.npc img{width:80px;height:110px;object-fit:contain;image-rendering:pixelated;background:#e5f3ea;border-radius:12px;border:3px solid var(--pine2);padding:4px}
+.npc h2{color:var(--red);font-size:1.9rem}
+.npc p{margin:2px 0 0}
+input,select{font:700 1rem Nunito;padding:8px;border:2px solid #bbb;border-radius:8px}
+button.b{background:var(--red);color:#fff;border:0;border-radius:10px;padding:9px 16px;font:800 1rem Nunito;cursor:pointer}
+button.b.alt{background:var(--pine2)}
+button.b:focus-visible,nav button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.chip{background:#e5f3ea;border:2px solid var(--pine2);border-radius:999px;padding:6px 12px;font-weight:800;cursor:pointer;color:var(--ink)}
+.chip.done{opacity:.4;cursor:default}
+ol.order{padding-left:22px;margin:6px 0}
+.grid{display:grid;gap:2px;width:max-content;margin:10px 0}
+.cell{width:38px;height:38px;position:relative}
+.cell input{width:100%;height:100%;text-align:center;text-transform:uppercase;padding:0;font-size:1.2rem;border:2px solid var(--pine);background:#fff}
+.cell small{position:absolute;top:1px;left:3px;font-size:.62rem;font-weight:800;color:var(--red);pointer-events:none}
+.cell.ok input{background:#c9ecd3}
+.code{font:800 1.8rem "Mountains of Christmas",serif;letter-spacing:.3rem;color:var(--red)}
+.msg{font-weight:800;min-height:1.4em}
+.good{color:#13722f}.bad{color:var(--red)}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left}
+.win{background:#fff2c2;font-size:1.1rem}
+.scorebar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.snow i{position:absolute;top:-10px;color:#fff;opacity:.7;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(105vh)}}
+main,h1,.sub{position:relative;z-index:1}
+@media(prefers-reduced-motion:reduce){.snow{display:none}}
+@media(max-width:480px){.cell{width:32px;height:32px}}
+.podium{display:flex;gap:8px;margin:10px 0 14px}
+.podium div{flex:1;background:#fff2c2;border:3px solid var(--gold);border-radius:14px;padding:10px 6px;text-align:center;color:var(--ink);word-break:break-word}
+.podium div:nth-child(1){order:2;transform:translateY(-8px);background:#ffe9a0}
+.podium div:nth-child(2){order:1}.podium div:nth-child(3){order:3}
+.podium .m{font-size:2rem}.podium b{display:block;font-size:1.05rem}
+.me{background:#e5f3ea;font-weight:800}
+.link{background:none;border:0;color:var(--red);text-decoration:underline;font:700 .9rem Nunito;cursor:pointer;padding:0}
+td.n,th.n{text-align:center;padding:6px 3px}
+</style>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<div class="snow" id="snow"></div>
+<h1>Mercado de Natal 🎄</h1>
+<p class="sub">Passe pelas 4 estações. Quem chega primeiro ganha mais pontos!</p>
+<main>
+<nav id="nav"></nav>
+<div id="view"></div>
+</main>
+<script>
+const NPCS=[
+ {n:'Solyta',img:'solyta.png',t:'Palavras cruzadas natalinas',say:'Ho ho ho! Complete a cruzada de Natal para passar!'},
+ {n:'Chantal',img:'chantal.png',t:'Código secreto da frase',say:'Decifre a palavra escondida e complete a frase!'},
+ {n:'Monica',img:'monica.png',t:'O baú de Natal',say:'Siga as pistas e descubra a senha do baú!'},
+ {n:'Afrontoso',img:'afrontoso.png',t:'Ranking de turnos da semana',say:'Quem trabalhou mais turnos esta semana?'}
+];
+const PTS=[10,7,5,3,2,1];
+const pts=i=>PTS[Math.min(i,PTS.length-1)];
+const firebaseConfig = {
+            apiKey: "AIzaSyBEZ_UG7XgUu2FyVLpIyCF_VMVncXfP6zY",
+            authDomain: "mercado-habbo-rp.firebaseapp.com",
+            projectId: "mercado-habbo-rp",
+            storageBucket: "mercado-habbo-rp.firebasestorage.app",
+            messagingSenderId: "1017825094485",
+            appId: "1:1017825094485:web:e5691e969dad624afd1ddc",
+            measurementId: "G-MMYZEQ2J5E"
+        };
+let db,docRef,localOnly=false;
+try{
+ firebase.initializeApp(firebaseConfig);
+ db=firebase.firestore();
+ docRef=db.collection('mercadoData').doc('jogoNatal');
+}catch(e){localOnly=true}
+const EMPTY=()=>({players:[],orders:[[],[],[]],shifts:{},rank4:null});
+let S=EMPTY(),loaded=false,timer,tab='setup',isAdmin=false,solved=[false,false,false];
+const HASH='50cf7a216e6f49988678693ae0bc9b0f821dfda44084635a499b786da3d14ec9';
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let me=(()=>{try{return localStorage.getItem('natalMe')||''}catch(e){return ''}})();
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function admin(){
+ if(isAdmin)return true;
+ if(!(window.crypto&&crypto.subtle)){alert('Abra pelo link https do site para usar o modo admin.');return false}
+ const pw=prompt('Senha do administrador:');if(!pw)return false;
+ if(await sha(pw)===HASH){isAdmin=true;render(true);return true}
+ alert('Senha incorreta.');return false;
+}
+function toggleAdmin(){if(isAdmin){isAdmin=false;render(true)}else admin()}
+function refreshOb(){const ob=document.getElementById('ob');if(!ob)return;const sel=ob.querySelector('select'),v=sel?sel.value:'';ob.innerHTML=orderBox(tab);const n=ob.querySelector('select');if(n&&v)n.value=v}
+
+// Firestore não aceita arrays dentro de arrays: orders vira um mapa {0,1,2}
+const toDoc=s=>JSON.parse(JSON.stringify({players:s.players,orders:{0:s.orders[0],1:s.orders[1],2:s.orders[2]},shifts:s.shifts,rank4:s.rank4}));
+const fromDoc=d=>({players:d.players||[],orders:[0,1,2].map(i=>(d.orders&&d.orders[i])||[]),shifts:d.shifts||{},rank4:d.rank4||null});
+
+const banner=document.createElement('div');
+banner.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99;padding:6px;text-align:center;font:800 .8rem Nunito;background:#b45309;color:#fff;display:none';
+document.body.appendChild(banner);
+const status=m=>{banner.textContent=m||'';banner.style.display=m?'block':'none'};
+
+function save(){
+ if(localOnly){try{localStorage.setItem('natal',JSON.stringify(S))}catch(e){}return}
+ if(!loaded){alert('Ainda conectando à nuvem. Aguarde e tente de novo.');return}
+ clearTimeout(timer);
+ timer=setTimeout(()=>docRef.set(toDoc(S)).catch(()=>status('⚠️ Não foi possível salvar na nuvem')),250);
+}
+function listen(){
+ if(localOnly){
+  try{const l=JSON.parse(localStorage.getItem('natal')||'null');if(l)S=l}catch(e){}
+  loaded=true;status('⚠️ Sem Firebase neste ambiente: salvando só neste aparelho');render(true);return;
+ }
+ docRef.onSnapshot({includeMetadataChanges:true},doc=>{
+  if(doc.metadata.fromCache){status(loaded?'⚠️ Sem conexão: salvamentos bloqueados':'⏳ Conectando à nuvem...');return}
+  status(null);
+  if(!doc.exists){loaded=true;docRef.set(toDoc(S));render(true);return}
+  if(doc.metadata.hasPendingWrites)return;
+  const n=fromDoc(doc.data());
+  if(loaded&&JSON.stringify(toDoc(n))===JSON.stringify(toDoc(S)))return;
+  S=n;loaded=true;
+  const ae=document.activeElement;
+  if(typeof tab==='number'&&tab<3){const ob=document.getElementById('ob');refreshOb();nav()}
+  else if(!(ae&&ae.closest&&ae.closest('#view')&&/INPUT/.test(ae.tagName)))render(true);
+ },e=>{console.error(e);status('⚠️ Erro de conexão: reconectando...');setTimeout(listen,5000)});
+}
+
+function score(){
+ const t={};S.players.forEach(p=>t[p]=0);
+ S.orders.forEach(o=>o.forEach((p,i)=>{if(p in t)t[p]+=pts(i)}));
+ if(S.rank4)S.rank4.forEach(r=>{if(r.p in t)t[r.p]+=r.pts});
+ return Object.entries(t).sort((a,b)=>b[1]-a[1]);
+}
+const EMO=['🧩','🔐','🎁','🏆'];
+function nav(){
+ const items=[['setup','🏠 Placar'],...NPCS.map((n,i)=>[i,EMO[i]+' '+n.n])];
+ document.getElementById('nav').innerHTML=items.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go(${typeof k==='number'?k:`'${k}'`})">${l}</button>`).join('')+`<button class="${isAdmin?'on':''}" onclick="toggleAdmin()">${isAdmin?'🔓 Admin ativo':'🔒 Admin'}</button>`;
+}
+function go(k){tab=k;render(true)}
+function render(fromRemote){
+ if(loaded&&me&&!S.players.includes(me)){me='';try{localStorage.removeItem('natalMe')}catch(e){}}
+ const v=document.getElementById('view');
+ if(!me&&!isAdmin){document.getElementById('nav').innerHTML='';v.innerHTML=entry();return}
+ nav();
+ if(tab==='setup'||tab==='final')v.innerHTML=board();
+ else{v.innerHTML=station(tab);if(tab===0&&document.getElementById('cross'))buildCross();if(tab===1&&document.getElementById('cipher'))buildCipher()}
+ if(!fromRemote)save();
+}
+function entry(){
+ return `<div class="card"><h2 style="color:var(--red);font-size:2rem">Bem-vindo ao Mercado de Natal! 🎅</h2>
+ <p>Digite seu nome para entrar no jogo. Cada atividade só pode ser feita uma vez.</p>
+ <div class="row"><input id="myname" maxlength="20" placeholder="Seu nome no Habbo" onkeydown="if(event.key==='Enter')enter()"><button class="b" onclick="enter()">Entrar</button></div>
+ <p><button class="link" onclick="admin()">Sou o administrador</button></p></div>`;
+}
+function enter(){
+ const n=document.getElementById('myname').value.trim().slice(0,20);
+ if(!n)return;
+ if(!loaded){alert('Conectando à nuvem... tente de novo em instantes.');return}
+ let ex=S.players.find(p=>p.toLowerCase()===n.toLowerCase());
+ if(!ex){S.players.push(n);ex=n;save()}
+ me=ex;try{localStorage.setItem('natalMe',me)}catch(e){}
+ tab='setup';render(true);
+}
+function logout(){me='';try{localStorage.removeItem('natalMe')}catch(e){}render(true)}
+function rows(){
+ return S.players.map(p=>{
+  const st=[0,1,2].map(i=>{const k=S.orders[i].indexOf(p);return k<0?null:pts(k)});
+  const r=S.rank4&&S.rank4.find(x=>x.p===p);st.push(r?r.pts:null);
+  return {p,st,t:st.reduce((a,b)=>a+(b||0),0)};
+ }).sort((a,b)=>b.t-a.t);
+}
+function board(){
+ const R=rows(),med=['🥇','🥈','🥉'];
+ const pod=R.slice(0,3).map((r,i)=>`<div><span class="m">${med[i]}</span><b>${esc(r.p)}</b>${r.t} pts</div>`).join('');
+ const tb=R.map((r,i)=>`<tr class="${r.p===me?'me':''}"><td>${i+1}</td><td>${esc(r.p)}${isAdmin?` <button class="link" onclick="delP(${S.players.indexOf(r.p)})">✕</button>`:''}</td>${r.st.map(v=>`<td class="n">${v===null?'–':v}</td>`).join('')}<td class="n"><b>${r.t}</b></td></tr>`).join('');
+ return `<div class="card"><h2 style="color:var(--red);font-size:1.9rem">Placar 🎄</h2>
+ ${me?`<p>Jogando como <b>${esc(me)}</b> · <button class="link" onclick="logout()">trocar de nome</button></p>`:''}
+ ${R.length?`<div class="podium">${pod}</div>
+ <table><tr><th>#</th><th>Nome</th><th class="n">🧩</th><th class="n">🔐</th><th class="n">🎁</th><th class="n">🏆</th><th class="n">Total</th></tr>${tb}</table>`:'<p>Ninguém entrou ainda.</p>'}
+ <p style="font-size:.85rem">Pontos: 1º ${PTS[0]} · 2º ${PTS[1]} · 3º ${PTS[2]} · 4º ${PTS[3]} · 5º ${PTS[4]} · demais ${PTS[5]}</p>
+ ${isAdmin?`<div class="row"><input id="pn" placeholder="Adicionar participante" onkeydown="if(event.key==='Enter')addP()"><button class="b" onclick="addP()">Adicionar</button></div><button class="b alt" onclick="resetAll()">Zerar todo o jogo</button>`:''}</div>`;
+}
+async function addP(){
+ if(!await admin())return;
+ const i=document.getElementById('pn');const n=i.value.trim();
+ if(n&&!S.players.some(p=>p.toLowerCase()===n.toLowerCase())){S.players.push(n);render()}
+}
+async function delP(i){
+ if(!await admin())return;
+ const p=S.players[i];
+ if(!confirm('Remover '+p+'? Os pontos dele serão apagados do placar.'))return;
+ S.players.splice(i,1);S.orders=S.orders.map(o=>o.filter(x=>x!==p));
+ delete S.shifts[p];S.rank4=null;render();
+}
+async function resetAll(){
+ if(!await admin())return;
+ if(prompt('Isto apaga TUDO. Digite APAGAR para confirmar:')==='APAGAR'){S=EMPTY();render()}
+}
+function head(i){const n=NPCS[i];return `<div class="npc"><img src="${n.img}" alt="${n.n}"><div><h2>Nível ${i+1}: ${n.n}</h2><p><b>${n.t}</b></p><p>“${n.say}”</p></div></div>`}
+function station(i){
+ let body='';
+ if(i===0)body=`<p>Preencha as palavras (sem acento).</p><div id="cross"></div><div id="clues"></div><div class="msg" id="m"></div>`;
+ if(i===1)body=`<p>Complete a frase: <b>“Papai ______ está chegando!”</b></p>
+  <p>Cada letra do código avançou 13 posições no alfabeto (A virou N, B virou O…). Volte 13 posições para descobrir.</p>
+  <div class="code" id="cipher"></div>
+  <div class="row"><input id="ans" placeholder="Palavra" maxlength="12" onkeydown="if(event.key==='Enter')chk2()"><button class="b" onclick="chk2()">Conferir</button></div><div class="msg" id="m"></div>`;
+ if(i===2)body=`<p>🎁 O baú tem 4 dígitos. Resolva as pistas:</p><ol>
+  <li>Quantas renas puxam o trenó, sem contar o Rudolph?</li>
+  <li>Dia do Natal: some os dígitos do dia 25.</li>
+  <li>Quantas pontas tem uma estrela clássica?</li>
+  <li>Dezembro é o mês 12. Some os dígitos.</li></ol>
+  <div class="row"><input id="ans" inputmode="numeric" maxlength="4" size="6" placeholder="0000" onkeydown="if(event.key==='Enter')chk3()"><button class="b" onclick="chk3()">Abrir baú</button></div><div class="msg" id="m"></div>`;
+ if(i===3)return `<div class="card">${head(3)}${rank4()}</div>`;
+ return `<div class="card">${head(i)}${me&&S.orders[i].includes(me)?doneMsg(i):body}<hr><div id="ob">${orderBox(i)}</div></div>`;
+}
+function doneMsg(i){const k=S.orders[i].indexOf(me);return `<p class="msg good" style="font-size:1.1rem">✅ Você já concluiu esta estação em ${k+1}º lugar (+${pts(k)} pts). Cada atividade só vale uma vez!</p>`}
+function orderBox(i){
+ const o=S.orders[i];
+ let h=`<h3 style="color:var(--pine2)">Ordem de chegada</h3>`;
+ if(me&&!o.includes(me))h+=`<div class="row"><button class="b" onclick="finish(${i})">Registrar minha conclusão</button></div><div class="msg" id="fm"></div>`;
+ h+=o.length?`<ol class="order">${o.map((p,k)=>`<li>${esc(p)} <b>+${pts(k)} pts</b></li>`).join('')}</ol>`:'<p>Ninguém concluiu ainda. Seja o primeiro!</p>';
+ if(isAdmin)h+=`<p><b>Admin:</b> marcar manualmente</p><div class="row">${S.players.map((p,k)=>`<span class="chip ${o.includes(p)?'done':''}" onclick="mark(${i},${k})">${esc(p)}</span>`).join('')}</div><button class="b alt" onclick="clearOrder(${i})">Limpar ordem</button>`;
+ return h;
+}
+function finish(i){
+ const m=document.getElementById('fm');
+ if(!solved[i]){m.textContent='Resolva o desafio primeiro!';m.className='msg bad';return}
+ if(S.orders[i].includes(me))return;
+ S.orders[i].push(me);render();
+}
+async function mark(i,k){if(!await admin())return;const p=S.players[k];if(!S.orders[i].includes(p)){S.orders[i].push(p);render()}}
+async function clearOrder(i){if(!await admin())return;if(confirm('Limpar a ordem desta estação?')){S.orders[i]=[];render()}}
+
+const CW={rows:8,cols:7,words:[
+ {w:'PRESENTE',r:0,c:0,d:'v',n:1},{w:'NATAL',r:0,c:2,d:'v',n:2},{w:'RENA',r:1,c:4,d:'v',n:3},
+ {w:'ARVORE',r:2,c:6,d:'v',n:4},{w:'ESTRELA',r:2,c:0,d:'h',n:5}]};
+const CLUES={1:'↓ O que se embrulha e fica sob a árvore (8)',2:'↓ Festa de 25 de dezembro (5)',3:'↓ Animal que puxa o trenó (4)',4:'↓ Pinheiro enfeitado na sala (6)',5:'→ Brilha no topo da árvore (7)'};
+function buildCross(){
+ const map={},nums={};
+ CW.words.forEach(x=>{nums[x.r+','+x.c]=x.n;[...x.w].forEach((ch,k)=>{const r=x.r+(x.d==='v'?k:0),c=x.c+(x.d==='h'?k:0);map[r+','+c]=ch})});
+ let h=`<div class="grid" style="grid-template-columns:repeat(${CW.cols},auto)">`;
+ for(let r=0;r<CW.rows;r++)for(let c=0;c<CW.cols;c++){
+  const k=r+','+c;
+  h+=map[k]?`<div class="cell" id="c${r}_${c}"><small>${nums[k]||''}</small><input maxlength="1" data-a="${map[k]}" oninput="cwIn(this)" aria-label="linha ${r+1} coluna ${c+1}"></div>`:'<div class="cell"></div>';
+ }
+ document.getElementById('cross').innerHTML=h+'</div>';
+ document.getElementById('clues').innerHTML=Object.entries(CLUES).map(([n,t])=>`<div><b>${n}</b> ${t}</div>`).join('');
+}
+function cwIn(el){
+ const ins=[...document.querySelectorAll('#cross input')];
+ ins.forEach(i=>i.parentElement.classList.toggle('ok',i.value.toUpperCase()===i.dataset.a));
+ if(ins.every(i=>i.value.toUpperCase()===i.dataset.a)){solved[0]=true;msg('Cruzadinha completa! Escolha seu nome abaixo e registre. 🎉',1)}
+ else msg('',1);
+}
+function msg(t,ok){const m=document.getElementById('m');if(m){m.textContent=t;m.className='msg '+(ok?'good':'bad')}}
+const rot=s=>[...s].map(c=>String.fromCharCode((c.charCodeAt(0)-65+13)%26+65)).join('');
+function buildCipher(){document.getElementById('cipher').textContent=[...rot('NOEL')].join(' ')}
+function chk2(){const a=document.getElementById('ans').value.trim().toUpperCase();
+ a==='NOEL'?(solved[1]=true,msg('Certo! “Papai Noel está chegando!” 🎅 Registre sua conclusão abaixo.',1)):msg('Ainda não. Tente voltar 13 letras.',0)}
+function chk3(){const a=document.getElementById('ans').value.trim();
+ a==='8753'?(solved[2]=true,msg('O baú abriu! 🎁 Registre sua conclusão abaixo.',1)):msg('Senha errada, confira as pistas.',0)}
+
+function rank4(){
+ if(!S.players.length)return '<p>O administrador ainda não cadastrou participantes.</p>';
+ const res=S.rank4?`<ol class="order">${S.rank4.map(r=>`<li>${esc(r.p)} – ${r.t} turnos <b>+${r.pts} pts</b></li>`).join('')}</ol>`:'<p>Ranking ainda não calculado.</p>';
+ if(!isAdmin)return res+`<button class="b alt" onclick="admin()">🔒 Admin: lançar turnos</button>`;
+ return `<p>Informe quantos turnos cada um fez na semana.</p>
+ <table>${S.players.map((p,k)=>`<tr><td>${esc(p)}</td><td><input type="number" min="0" style="width:90px" value="${S.shifts[p]??''}" onchange="S.shifts=S.shifts||{};S.shifts[S.players[${k}]]=+this.value;save()"></td></tr>`).join('')}</table>
+ <div class="row"><button class="b" onclick="calc4()">Calcular ranking</button></div>${res}`;
+}
+async function calc4(){
+ if(!await admin())return;
+ const l=S.players.map(p=>({p,t:+S.shifts[p]||0})).sort((a,b)=>b.t-a.t);
+ l.forEach(x=>{x.pts=pts(l.findIndex(y=>y.t===x.t))});
+ S.rank4=l;render();
+}
+function final(){return board()}
+(function(){const s=document.getElementById('snow');for(let i=0;i<30;i++){const e=document.createElement('i');e.textContent='❄';e.style.left=Math.random()*100+'%';e.style.fontSize=8+Math.random()*14+'px';e.style.animationDuration=8+Math.random()*10+'s';e.style.animationDelay=-Math.random()*15+'s';s.appendChild(e)}})();
+render(true);
+listen();
+</script>
+</body>
+</html>
